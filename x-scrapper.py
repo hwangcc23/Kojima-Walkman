@@ -175,6 +175,7 @@ async def scrape_x(url, duration_hours, debug=False):
     async with async_playwright() as p:
         browser = await p.chromium.launch(
             headless=True,
+            channel="chromium",
             args=["--disable-blink-features=AutomationControlled"]
         )
         context = await browser.new_context(
@@ -199,16 +200,19 @@ async def scrape_x(url, duration_hours, debug=False):
 
         log(f"Navigating to {url}...")
         try:
-            await page.goto(url, wait_until="domcontentloaded", timeout=60000)
+            response = await page.goto(url, wait_until="domcontentloaded", timeout=60000)
+            if response and response.status >= 400:
+                log(f"Warning: Initial page load returned HTTP {response.status}")
 
             # Active polling and scrolling loop to wait for tweets
             log("Waiting for tweets to render...")
             tweets_found = False
             start_wait = asyncio.get_event_loop().time()
             max_wait_seconds = 120
+            tweet_selector = 'article[data-testid="tweet"], article:has(a[href*="/status/"])'
 
             while asyncio.get_event_loop().time() - start_wait < max_wait_seconds:
-                tweets = await page.query_selector_all('article[data-testid="tweet"]')
+                tweets = await page.query_selector_all(tweet_selector)
                 if len(tweets) > 0:
                     tweets_found = True
                     log(f"Tweets detected ({len(tweets)}) after {asyncio.get_event_loop().time() - start_wait:.1f}s.")
@@ -227,7 +231,7 @@ async def scrape_x(url, duration_hours, debug=False):
                     sys.stderr.write("Please update 'auth_token' in config.json with a fresh cookie from your logged-in browser session.\n")
                 else:
                     log("Timeout waiting for tweets. Screenshot saved to debug_timeout.png")
-                raise TimeoutError("Timeout exceeded waiting for article[data-testid=\"tweet\"] to appear.")
+                raise TimeoutError("Timeout exceeded waiting for tweet articles to appear.")
 
             reached_end = False
             scroll_attempts = 0
@@ -235,44 +239,54 @@ async def scrape_x(url, duration_hours, debug=False):
             empty_streak = 0
 
             while not reached_end and scroll_attempts < max_scrolls:
-                tweets = await page.query_selector_all('article[data-testid="tweet"]')
+                tweets = await page.query_selector_all(tweet_selector)
                 found_new = False
 
                 for tweet in tweets:
-                    link = await tweet.query_selector('a[href*="/status/"]')
-                    if not link: continue
-                    path = await link.get_attribute("href")
-                    tid = path.split("/")[-1]
-                    
+                    # Find the canonical status link (/<user>/status/<id>)
+                    path = None
+                    link_author = ""
+                    tid = None
+                    for link in await tweet.query_selector_all('a[href*="/status/"]'):
+                        href = await link.get_attribute("href")
+                        if not href:
+                            continue
+                        m = re.match(r"^/([^/]+)/status/(\d+)$", href)
+                        if m:
+                            path = href
+                            link_author = m.group(1).lower()
+                            tid = m.group(2)
+                            break
+                    if not path or not tid:
+                        continue
+
                     time_el = await tweet.query_selector('time')
-                    if not time_el: continue
-                    tstr = await time_el.get_attribute("datetime")
-                    ttime = datetime.fromisoformat(tstr.replace("Z", "+00:00"))
+                    if time_el:
+                        tstr = await time_el.get_attribute("datetime")
+                        ttime = datetime.fromisoformat(tstr.replace("Z", "+00:00")) if tstr else None
+                    else:
+                        ttime = None
+                    if ttime is None:
+                        # Derive UTC timestamp from X/Twitter Snowflake ID (epoch: 2010-11-04T01:42:54.657Z)
+                        timestamp_ms = (int(tid) >> 22) + 1288834974657
+                        ttime = datetime.fromtimestamp(timestamp_ms / 1000.0, tz=timezone.utc)
                     
                     if tid in seen_ids: continue
 
-                    # Basic Pinned Check (supports EN, ZH, JA)
-                    is_pinned = False
-                    sc = await tweet.query_selector('div[data-testid="socialContext"]')
-                    if sc:
-                        sc_text = await sc.inner_text()
-                        if any(k in sc_text for k in ("Pinned", "已釘選", "固定されたツイート")):
-                            is_pinned = True
-                    
                     if ttime < cutoff_time:
-                        if scroll_attempts < 20: continue # Likely suggested/pinned
-                        else: continue
+                        continue
 
                     seen_ids.add(tid)
                     found_new = True
 
                     author_el = await tweet.query_selector('div[data-testid="User-Name"] span:has-text("@")')
-                    author = (await author_el.inner_text()).strip().lstrip('@').lower() if author_el else ""
+                    author = (await author_el.inner_text()).strip().lstrip('@').lower() if author_el else link_author
                     
-                    text_el = await tweet.query_selector('div[data-testid="tweetText"]')
+                    text_el = await tweet.query_selector('div[data-testid="tweetText"], div[dir="auto"][lang]')
                     text = await text_el.inner_text() if text_el else ""
-                    imgs = [await img.get_attribute("src") for img in await tweet.query_selector_all('div[data-testid="tweetPhoto"] img')]
-                    vids = [await v.get_attribute("src") for v in await tweet.query_selector_all('div[data-testid="videoPlayer"] video') if await v.get_attribute("src")]
+                    photo_els = await tweet.query_selector_all('div[data-testid="tweetPhoto"] img, a[href*="/photo/"] img, img[src*="pbs.twimg.com/media/"]')
+                    imgs = [src for src in [await img.get_attribute("src") for img in photo_els] if src]
+                    vids = [src for src in [await v.get_attribute("src") for v in await tweet.query_selector_all('div[data-testid="videoPlayer"] video, video')] if src]
                     
                     results.append({
                         "account_name": username,
