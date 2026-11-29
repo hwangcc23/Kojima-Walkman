@@ -18,6 +18,11 @@ The following table lists the songs captured from Hideo Kojima's posts, sorted b
 
 | Date | Song Title | Artist | Album | Tweet URL |
 | :--- | :--- | :--- | :--- | :--- |
+| 2026-11-29 | I Want To Be Holding You Next Christmas | Dexys Midnight Runners | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2126900107014795729) |
+| 2026-11-27 | The Sound of Silence | Disturbed | Immortalized | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2126214455013130639) |
+| 2026-11-26 | Rio | Duran Duran | Rio | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2125857142217515179) |
+| 2026-11-25 | Bye Bye Land | Then Comes Silence | Requiem Ballroom | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2125494264201380196) |
+| 2026-11-24 | Does It Ever Snow in Mexico | The Dears | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2125136765346632166) |
 | 2026-11-23 | Say Goodbye to Hollywood | Billy Joel | Turnstiles | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2124628034007552038) |
 | 2026-11-20 | Through Fire & Ashes | Within Temptation, S10 | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2123559182771401077) |
 | 2026-11-19 | People Are Good (Indira Paganotto Psy Remix) | Depeche Mode | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2123194019895447648) |
