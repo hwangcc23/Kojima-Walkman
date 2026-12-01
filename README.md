@@ -18,6 +18,8 @@ The following table lists the songs captured from Hideo Kojima's posts, sorted b
 
 | Date | Song Title | Artist | Album | Tweet URL |
 | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-01 | Ordinary World | Duran Duran | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2127544291597943289) |
+| 2026-11-30 | Evil | CHVRCHES | All The King's Men | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2127180618601746456) |
 | 2026-11-29 | I Want To Be Holding You Next Christmas | Dexys Midnight Runners | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2126900107014795729) |
 | 2026-11-27 | The Sound of Silence | Disturbed | Immortalized | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2126214455013130639) |
 | 2026-11-26 | Rio | Duran Duran | Rio | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2125857142217515179) |
