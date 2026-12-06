@@ -18,6 +18,9 @@ The following table lists the songs captured from Hideo Kojima's posts, sorted b
 
 | Date | Song Title | Artist | Album | Tweet URL |
 | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-04 | Famous Last Words | Tears for Fears | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2128633313539895353) |
+| 2026-12-03 | Isolation | Iggy Pop | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2128302278302146819) |
+| 2026-12-02 | Empire | Desperate Journalist | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2127917701997965511) |
 | 2026-12-01 | Ordinary World | Duran Duran | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2127544291597943289) |
 | 2026-11-30 | Evil | CHVRCHES | All The King's Men | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2127180618601746456) |
 | 2026-11-29 | I Want To Be Holding You Next Christmas | Dexys Midnight Runners | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2126900107014795729) |
