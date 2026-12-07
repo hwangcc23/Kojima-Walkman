@@ -18,6 +18,7 @@ The following table lists the songs captured from Hideo Kojima's posts, sorted b
 
 | Date | Song Title | Artist | Album | Tweet URL |
 | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-07 | Happy Xmas (War Is Over) | The Lathums | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2129715213469639096) |
 | 2026-12-04 | Famous Last Words | Tears for Fears | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2128633313539895353) |
 | 2026-12-03 | Isolation | Iggy Pop | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2128302278302146819) |
 | 2026-12-02 | Empire | Desperate Journalist | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2127917701997965511) |
