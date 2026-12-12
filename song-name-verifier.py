@@ -116,7 +116,7 @@ def get_best_model(api_key, preferred_model=None):
             if resp.status_code == 200:
                 models_data = resp.json().get("models", [])
                 model_names = [m.get("name", "").replace("models/", "") for m in models_data]
-                for candidate in ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite"]:
+                for candidate in ["gemini-2.5-flash", "gemini-flash-latest", "gemini-3.8-flash", "gemini-3.5-flash-lite"]:
                     if candidate in model_names:
                         return candidate
     except Exception as e:
@@ -124,12 +124,247 @@ def get_best_model(api_key, preferred_model=None):
 
     return "gemini-2.5-flash"
 
-def verify_song_with_gemini(song_title, artist="", album="", api_key=None, model="gemini-2.5-flash", debug=False):
+def _has_cjk(text):
+    """Returns True if text contains Japanese or Chinese characters."""
+    return bool(re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', text or ""))
+
+
+def _parse_gemini_error(resp):
+    """Extracts error message, status, and retry delay (seconds) from a Gemini HTTP error response."""
+    err_msg = resp.text
+    err_status = ""
+    retry_delay = None
+
+    retry_after = resp.headers.get("retry-after")
+    if retry_after:
+        try:
+            retry_delay = float(retry_after)
+        except ValueError:
+            pass
+
+    try:
+        err_obj = resp.json().get("error", {})
+        if isinstance(err_obj, dict):
+            err_msg = err_obj.get("message", resp.text)
+            err_status = err_obj.get("status", "")
+            for detail in err_obj.get("details", []):
+                if isinstance(detail, dict) and "retryDelay" in detail:
+                    delay_str = str(detail["retryDelay"]).rstrip("s")
+                    try:
+                        retry_delay = float(delay_str)
+                    except ValueError:
+                        pass
+    except Exception:
+        pass
+
+    return err_msg, err_status, retry_delay
+
+
+def _is_quota_exhausted(status_code, err_msg, err_status, retry_delay):
+    """Returns True when a 429 indicates a hard quota/billing limit rather than a transient rate limit."""
+    if status_code != 429:
+        return False
+    msg_lower = (err_msg or "").lower()
+    if any(k in msg_lower for k in ("exceeded your current quota", "plan and billing", "limit: 0")):
+        return True
+    return err_status == "RESOURCE_EXHAUSTED" and retry_delay is None
+
+
+def search_music_catalogs(song_title, artist="", debug=False):
     """
-    Queries Gemini with Google Search tool to verify song against Spotify and Google.
+    Searches public music catalog APIs (iTunes Search & Deezer) without requiring API keys.
+    Returns a deduplicated list of candidate track dicts.
+    """
+    candidates = []
+    seen = set()
+
+    words = (song_title or "").split()
+    # Drop trailing word in case OCR/UI truncated it mid-word (e.g. "Point of Mo")
+    prefix = " ".join(words[:-1]) if len(words) > 2 else ""
+
+    queries = []
+    if artist and song_title:
+        queries.append(f"{artist} {song_title}")
+        if prefix:
+            queries.append(f"{artist} {prefix}")
+    if song_title:
+        queries.append(song_title)
+        if prefix:
+            queries.append(prefix)
+
+    countries = ["JP", "US"] if (_has_cjk(song_title) or _has_cjk(artist)) else ["US", "JP"]
+
+    def _add_candidate(source, title, art, alb):
+        key = (title, art, alb)
+        if title and key not in seen:
+            seen.add(key)
+            candidates.append({"source": source, "title": title, "artist": art, "album": alb})
+
+    with httpx.Client(timeout=8.0) as client:
+        for country in countries:
+            country_hits_before = len(candidates)
+            for q in queries:
+                try:
+                    resp = client.get(
+                        "https://itunes.apple.com/search",
+                        params={"term": q, "entity": "song", "country": country, "limit": 6}
+                    )
+                    if resp.status_code == 200:
+                        for item in resp.json().get("results", []):
+                            _add_candidate(
+                                f"iTunes/{country}",
+                                item.get("trackName", ""),
+                                item.get("artistName", ""),
+                                item.get("collectionName", "")
+                            )
+                    if len(candidates) > country_hits_before:
+                        break
+                except Exception as e:
+                    if debug:
+                        sys.stderr.write(f"[Debug] iTunes search failed for '{q}' ({country}): {e}\n")
+            if candidates:
+                break
+
+        # Fallback: query by artist alone if title+artist yielded nothing
+        if not candidates and artist:
+            try:
+                resp = client.get(
+                    "https://itunes.apple.com/search",
+                    params={"term": artist, "entity": "song", "country": countries[0], "limit": 15}
+                )
+                if resp.status_code == 200:
+                    for item in resp.json().get("results", []):
+                        _add_candidate(
+                            f"iTunes/{countries[0]}",
+                            item.get("trackName", ""),
+                            item.get("artistName", ""),
+                            item.get("collectionName", "")
+                        )
+            except Exception as e:
+                if debug:
+                    sys.stderr.write(f"[Debug] iTunes artist fallback failed for '{artist}': {e}\n")
+
+        # Supplement with Deezer if few results found
+        if len(candidates) < 3 and queries:
+            try:
+                resp = client.get("https://api.deezer.com/search", params={"q": queries[0], "limit": 5})
+                if resp.status_code == 200:
+                    for item in resp.json().get("data", []):
+                        _add_candidate(
+                            "Deezer",
+                            item.get("title", ""),
+                            item.get("artist", {}).get("name", ""),
+                            item.get("album", {}).get("title", "")
+                        )
+            except Exception as e:
+                if debug:
+                    sys.stderr.write(f"[Debug] Deezer search failed for '{queries[0]}': {e}\n")
+
+    return candidates[:10]
+
+
+def _parse_verification_response(text_content, song_title, artist, album):
+    """Parses Gemini JSON response text and sanitizes verification fields."""
+    match = re.search(r'\{.*\}', text_content, re.DOTALL)
+    if not match:
+        return None
+
+    parsed = json.loads(match.group(0))
+    v_title = parsed.get("verified_song_title") or song_title
+    v_artist = parsed.get("verified_artist") or artist
+    v_album = parsed.get("verified_album") or ""
+    if str(v_album).strip() in ("null", "None"):
+        v_album = ""
+
+    has_diff = (
+        v_title.strip() != song_title.strip() or
+        v_artist.strip() != artist.strip() or
+        (v_album.strip() and v_album.strip() != album.strip())
+    )
+
+    return {
+        "verified_song_title": v_title.strip(),
+        "verified_artist": v_artist.strip(),
+        "verified_album": v_album.strip(),
+        "spotify_found": bool(parsed.get("spotify_found", False)),
+        "has_corrections": bool(parsed.get("has_corrections", has_diff)),
+        "confidence": parsed.get("confidence", "medium"),
+        "correction_notes": parsed.get("correction_notes", "")
+    }
+
+
+def _call_gemini_verify(prompt, song_title, artist, album, api_key, model, use_search=True, debug=False):
+    """
+    Calls Gemini generateContent with optional googleSearch tool.
+    Returns (parsed_result, quota_blocked_bool).
+    """
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    payload = {"contents": [{"parts": [{"text": prompt}]}]}
+    if use_search:
+        payload["tools"] = [{"googleSearch": {}}]
+
+    max_retries = 3
+    mode_label = "googleSearch" if use_search else "standard"
+    for attempt in range(max_retries):
+        try:
+            if debug:
+                sys.stderr.write(f"[Debug] Requesting Gemini ({model}, {mode_label}) for '{song_title}', attempt {attempt + 1}...\n")
+            with httpx.Client(timeout=35.0) as client:
+                resp = client.post(url, json=payload)
+                if resp.status_code in (400, 401, 403):
+                    err_msg, _, _ = _parse_gemini_error(resp)
+                    raise GeminiAuthError(f"HTTP {resp.status_code}: {err_msg}")
+
+                if resp.status_code in (429, 503):
+                    err_msg, err_status, retry_delay = _parse_gemini_error(resp)
+                    if _is_quota_exhausted(resp.status_code, err_msg, err_status, retry_delay):
+                        if debug:
+                            sys.stderr.write(f"[Debug] Gemini {mode_label} quota exhausted: {err_msg}\n")
+                        return None, True
+
+                    if attempt < max_retries - 1:
+                        wait_sec = min(retry_delay, 15.0) if retry_delay else 2 * (attempt + 1)
+                        sys.stderr.write(f"Notice: Gemini API returned {resp.status_code} ({mode_label}). Retrying in {wait_sec:.0f}s...\n")
+                        time.sleep(wait_sec)
+                        continue
+                    return None, (resp.status_code == 429)
+
+                resp.raise_for_status()
+                data = resp.json()
+                candidates = data.get("candidates", [])
+                if not candidates:
+                    return None, False
+
+                text_content = candidates[0].get("content", {}).get("parts", [{}])[0].get("text", "")
+                if debug:
+                    sys.stderr.write(f"[Debug] Raw response: {text_content}\n")
+
+                parsed = _parse_verification_response(text_content, song_title, artist, album)
+                if parsed:
+                    return parsed, False
+        except GeminiAuthError:
+            raise
+        except Exception as e:
+            if debug:
+                sys.stderr.write(f"[Debug] Attempt {attempt + 1} ({mode_label}) failed: {e}\n")
+            if attempt < max_retries - 1:
+                time.sleep(2 * (attempt + 1))
+            else:
+                sys.stderr.write(f"Warning: Verification failed for '{song_title}': {e}\n")
+
+    return None, False
+
+
+def verify_song_with_gemini(song_title, artist="", album="", api_key=None, model="gemini-2.5-flash", debug=False, grounding_state=None):
+    """
+    Queries Gemini with Google Search Grounding to verify song against Spotify and Google.
+    Automatically falls back to public music catalog search + Gemini when Search Grounding hits 429 quota limits.
     Returns a dict with verification details.
     """
-    prompt = f"""You are a music metadata verification specialist.
+    use_grounding = True if grounding_state is None else grounding_state.get("available", True)
+
+    if use_grounding:
+        search_prompt = f"""You are a music metadata verification specialist.
 Your task is to verify and correct song information extracted from music players or OCR by comparing against Spotify and Google search results.
 
 Input Metadata:
@@ -153,81 +388,60 @@ Instructions:
   "confidence": "high" / "medium" / "low",
   "correction_notes": "<concise explanation of what was verified or corrected>"
 }}"""
+        res, quota_blocked = _call_gemini_verify(
+            search_prompt, song_title, artist, album, api_key, model, use_search=True, debug=debug
+        )
+        if res:
+            return res
+        if not quota_blocked:
+            return None
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-    payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "tools": [{"googleSearch": {}}]
-    }
+        if grounding_state is not None:
+            grounding_state["available"] = False
+        sys.stderr.write(
+            "[Verifier] Notice: Gemini Google Search grounding quota exceeded (429). "
+            "Falling back to music catalog search + Gemini verification.\n"
+        )
 
-    max_retries = 3
-    for attempt in range(max_retries):
-        try:
-            if debug:
-                sys.stderr.write(f"[Debug] Requesting Gemini ({model}) for '{song_title}', attempt {attempt + 1}...\n")
-            with httpx.Client(timeout=35.0) as client:
-                resp = client.post(url, json=payload)
-                if resp.status_code in (400, 401, 403):
-                    err_msg = resp.text
-                    try:
-                        err_json = resp.json()
-                        err_msg = err_json.get("error", {}).get("message", resp.text)
-                    except Exception:
-                        pass
-                    raise GeminiAuthError(f"HTTP {resp.status_code}: {err_msg}")
+    # Fallback: public music catalog search (iTunes/Deezer) + Gemini without googleSearch tool
+    catalog_hits = search_music_catalogs(song_title, artist, debug=debug)
+    if debug:
+        sys.stderr.write(f"[Debug] Catalog fallback found {len(catalog_hits)} candidate(s) for '{song_title}'.\n")
 
-                if resp.status_code in (429, 503):
-                    wait_sec = 2 * (attempt + 1)
-                    sys.stderr.write(f"Notice: Gemini API returned {resp.status_code}. Retrying in {wait_sec}s...\n")
-                    time.sleep(wait_sec)
-                    continue
+    hits_text = json.dumps(catalog_hits, ensure_ascii=False, indent=2) if catalog_hits else "No catalog matches found."
+    fallback_prompt = f"""You are a music metadata verification specialist.
+Your task is to verify and correct song information extracted from music players or OCR by comparing against the music catalog search results below.
 
-                resp.raise_for_status()
-                data = resp.json()
-                candidates = data.get("candidates", [])
-                if not candidates:
-                    return None
+Input Metadata:
+- Song Title: "{song_title}"
+- Artist: "{artist}"
+- Album: "{album}"
 
-                text_content = candidates[0].get("content", {}).get("parts", [{}])[0].get("text", "")
-                if debug:
-                    sys.stderr.write(f"[Debug] Raw response: {text_content}\n")
+Catalog Search Results (Apple Music / iTunes / Deezer):
+{hits_text}
 
-                match = re.search(r'\{.*\}', text_content, re.DOTALL)
-                if match:
-                    parsed = json.loads(match.group(0))
-                    # Sanitize fields
-                    v_title = parsed.get("verified_song_title") or song_title
-                    v_artist = parsed.get("verified_artist") or artist
-                    v_album = parsed.get("verified_album") or ""
-                    if str(v_album).strip() in ("null", "None"):
-                        v_album = ""
-
-                    has_diff = (
-                        v_title.strip() != song_title.strip() or
-                        v_artist.strip() != artist.strip() or
-                        (v_album.strip() and v_album.strip() != album.strip())
-                    )
-
-                    return {
-                        "verified_song_title": v_title.strip(),
-                        "verified_artist": v_artist.strip(),
-                        "verified_album": v_album.strip(),
-                        "spotify_found": bool(parsed.get("spotify_found", False)),
-                        "has_corrections": bool(parsed.get("has_corrections", has_diff)),
-                        "confidence": parsed.get("confidence", "medium"),
-                        "correction_notes": parsed.get("correction_notes", "")
-                    }
-        except GeminiAuthError:
-            raise
-        except Exception as e:
-            if debug:
-                sys.stderr.write(f"[Debug] Attempt {attempt + 1} failed: {e}\n")
-            if attempt < max_retries - 1:
-                time.sleep(2 * (attempt + 1))
-            else:
-                sys.stderr.write(f"Warning: Verification failed for '{song_title}': {e}\n")
-
-    return None
+Instructions:
+1. Compare the Input Metadata against the Catalog Search Results above.
+2. Only make corrections when there is a clear match in the catalog results (e.g., fixing typos, OCR mistakes, truncated titles, or missing version tags) or an obvious minor typo. Do NOT guess or invent a different song if the catalog results do not match.
+3. If the Input Metadata already matches a valid release in the catalog results, keep the Input Title/Artist as-is without altering formatting unnecessarily.
+4. If the matching catalog album ends with " - Single" and the input album is empty, return "" for verified_album; otherwise return the clean album name (stripping trailing " - EP" only if redundant) when clearly identified.
+5. Set "spotify_found" to true if the track is confirmed in the catalog results as an official commercial release, otherwise false.
+6. Return ONLY a valid JSON object in the following format (no text outside the JSON):
+{{
+  "verified_song_title": "<official track title>",
+  "verified_artist": "<official artist name>",
+  "verified_album": "<official album name or empty string if single/not found>",
+  "spotify_found": true/false,
+  "has_corrections": true/false,
+  "confidence": "high" / "medium" / "low",
+  "correction_notes": "<concise explanation of what was verified or corrected>"
+}}"""
+    res, quota_blocked = _call_gemini_verify(
+        fallback_prompt, song_title, artist, album, api_key, model, use_search=False, debug=debug
+    )
+    if quota_blocked:
+        sys.stderr.write("[Verifier] Notice: Gemini standard API quota also exceeded (429).\n")
+    return res
 
 def get_uncommitted_entries(current_entries, json_path):
     """
@@ -372,6 +586,7 @@ def process_pipeline_stream(api_key, model, debug=False):
 
     sys.stderr.write(f"--- [Verifier] Verifying {len(items)} song(s) via Gemini Search Grounding ---\n")
     auth_failed = False
+    grounding_state = {"available": True}
     for item in items:
         orig_title = item.get("song_title") or "Unknown Title"
         orig_artist = item.get("artist") or ""
@@ -384,7 +599,9 @@ def process_pipeline_stream(api_key, model, debug=False):
         sys.stderr.write(f"[Verifier] Verifying: \"{orig_title}\" by \"{orig_artist}\"...\n")
         res = None
         try:
-            res = verify_song_with_gemini(orig_title, orig_artist, orig_album, api_key, model, debug)
+            res = verify_song_with_gemini(
+                orig_title, orig_artist, orig_album, api_key, model, debug, grounding_state=grounding_state
+            )
         except GeminiAuthError as e:
             sys.stderr.write(f"[Verifier] Gemini API authentication failed: {e}\n")
             sys.stderr.write("[Verifier] Disabling verification for remaining items; retaining original metadata.\n")
@@ -519,6 +736,7 @@ def main():
     sys.stderr.write(f"=== Verifying {mode_desc} in '{args.file}' using Gemini ({model}) ===\n\n")
 
     changes_detected = False
+    grounding_state = {"available": True}
     for idx in target_indices:
         entry = all_entries[idx]
         orig_title = entry.get("song_title") or ""
@@ -528,7 +746,9 @@ def main():
 
         sys.stderr.write(f"[{idx + 1}/{len(target_indices)}] [{date_str}] \"{orig_title}\" - \"{orig_artist}\" (Album: \"{orig_album}\")\n")
         try:
-            res = verify_song_with_gemini(orig_title, orig_artist, orig_album, api_key, model, args.debug)
+            res = verify_song_with_gemini(
+                orig_title, orig_artist, orig_album, api_key, model, args.debug, grounding_state=grounding_state
+            )
         except GeminiAuthError as e:
             sys.stderr.write(f"\nError: Gemini API authentication failed: {e}\n")
             sys.stderr.write("Verification aborted.\n")
