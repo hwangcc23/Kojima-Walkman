@@ -18,6 +18,10 @@ The following table lists the songs captured from Hideo Kojima's posts, sorted b
 
 | Date | Song Title | Artist | Album | Tweet URL |
 | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-12 | Son of the scars | Darkways | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2131642270642483561) |
+| 2026-12-11 | Me, Myself and I (feat. Darkways) | This Eternal Decay | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2131061156102205659) |
+| 2026-12-09 | The Window | Heartworms | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2130445624600617270) |
+| 2026-12-08 | What's the F_cking Point of Moving to LA | TEPR | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2130118740478136478) |
 | 2026-12-07 | Happy Xmas (War Is Over) | The Lathums | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2129715213469639096) |
 | 2026-12-04 | Famous Last Words | Tears for Fears | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2128633313539895353) |
 | 2026-12-03 | Isolation | Iggy Pop | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2128302278302146819) |
