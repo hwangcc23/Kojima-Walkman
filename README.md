@@ -18,6 +18,12 @@ The following table lists the songs captured from Hideo Kojima's posts, sorted b
 
 | Date | Song Title | Artist | Album | Tweet URL |
 | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-18 | The NeverEnding Story | Limahl | The NeverEnding Story (Original Motion Picture Soundtrack) | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2133703738523275705) |
+| 2026-12-17 | Say Goodbye to Hollywood | Billy Joel | Turnstiles | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2133495396957872480) |
+| 2026-12-16 | Who Will Light a Candle? | John Wetton | The Studio Recordings Anthology, Vol. 1 | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2132859755337273845) |
+| 2026-12-14 | Come Inside | The Danse Society | Heaven Is Waiting | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2132485937603158075) |
+| 2026-12-14 | Six Million Dollar Man | Joohyun Park | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2132156073268441250) |
+| 2026-12-13 | Social Panic | Crying Vessel | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2131795700132573621) |
 | 2026-12-12 | Son of the scars | Darkways | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2131642270642483561) |
 | 2026-12-11 | Me, Myself and I (feat. Darkways) | This Eternal Decay | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2131061156102205659) |
 | 2026-12-09 | The Window | Heartworms | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2130445624600617270) |
