@@ -18,6 +18,7 @@ The following table lists the songs captured from Hideo Kojima's posts, sorted b
 
 | Date | Song Title | Artist | Album | Tweet URL |
 | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-25 | Walking in the Air | Howard Blake | The Snowman | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2136461278164250670) |
 | 2026-12-24 | Christmas! | Godiego | Godiego The 50th Anniversary EP -Christmas- | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2135914725770997770) |
 | 2026-12-23 | Somebody Told Me (Solomun Remix) | The Killers | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2135552916341837996) |
 | 2026-12-22 | Grease | Frankie Valli | Grease (The Original Soundtrack from the Motion Picture) | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2135155521573499366) |
