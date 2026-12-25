@@ -18,6 +18,11 @@ The following table lists the songs captured from Hideo Kojima's posts, sorted b
 
 | Date | Song Title | Artist | Album | Tweet URL |
 | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-24 | Christmas! | Godiego | Godiego The 50th Anniversary EP -Christmas- | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2135914725770997770) |
+| 2026-12-23 | Somebody Told Me (Solomun Remix) | The Killers | - | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2135552916341837996) |
+| 2026-12-22 | Grease | Frankie Valli | Grease (The Original Soundtrack from the Motion Picture) | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2135155521573499366) |
+| 2026-12-21 | Sometimes There Is No Room For Autumn | Tangerine Dream | Level | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2134788332249096413) |
+| 2026-12-20 | To the Wilder (feat. Elle Fanning) | Woodkid & Elle Fanning | WOODKID FOR DEATH STRANDING 2: ON THE BEACH | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2134479159967752272) |
 | 2026-12-18 | The NeverEnding Story | Limahl | The NeverEnding Story (Original Motion Picture Soundtrack) | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2133703738523275705) |
 | 2026-12-17 | Say Goodbye to Hollywood | Billy Joel | Turnstiles | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2133495396957872480) |
 | 2026-12-16 | Who Will Light a Candle? | John Wetton | The Studio Recordings Anthology, Vol. 1 | [Link](https://x.com/HIDEO_KOJIMA_EN/status/2132859755337273845) |
